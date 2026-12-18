@@ -12,10 +12,12 @@ OLD_DEFAULT_CONFIG_PATH = Path("~/.config/proc-util/config.json")
 
 @dataclass
 class Config:
+    backend: str = "routerai"
+    opencode_model: str = "opencode/deepseek-v4.1-flash-free"
     api_base_url: str = "https://routerai.ru/api/v1"
     api_key_env: str = "ROUTERAI_API_KEY"
-    model: str = "x-ai/grok-4.3"
-    interval_seconds: float = 10.0
+    model: str = "anthropic/claude-sonnet-4.6"
+    interval_seconds: float = 3.0
     prompt: str = (
         "Реши тестовое задание на текущем скриншоте. Если предыдущий скриншот "
         "связан с текущим, используй его как дополнительный контекст. "
@@ -39,6 +41,8 @@ class Config:
     request_timeout_seconds: float = 120.0
 
     def validate(self) -> None:
+        if self.backend not in {"routerai", "opencode"}:
+            raise ValueError("backend must be routerai or opencode")
         if self.interval_seconds <= 0:
             raise ValueError("interval_seconds must be greater than zero")
         if self.detail not in {"auto", "low", "high"}:
@@ -49,7 +53,7 @@ class Config:
             raise ValueError("screenshot_command must be null or a non-empty list")
         if self.history_turns < 0:
             raise ValueError("history_turns must be zero or greater")
-        if self.model == "deepseek/deepseek-v4-pro":
+        if self.backend == "routerai" and self.model == "deepseek/deepseek-v4-pro":
             raise ValueError(
                 "deepseek/deepseek-v4-pro is text-only on RouterAI and cannot "
                 "analyze screenshots; use a vision model like x-ai/grok-4.3"

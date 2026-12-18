@@ -14,6 +14,7 @@ from typing import Any
 
 from .config import Config, expand_path, save_json
 from .control import is_paused
+from .opencode_client import run_opencode
 from .openai_client import OpenAICompatibleClient, extract_output_text
 from .screenshot import capture_screenshot
 
@@ -44,7 +45,7 @@ def run_monitor(config: Config, options: RunOptions) -> None:
     state = _load_state(state_path)
 
     client = None
-    if not options.dry_run:
+    if not options.dry_run and config.backend == "routerai":
         api_key = os.environ.get(config.api_key_env)
         if not api_key:
             raise RuntimeError(f"environment variable {config.api_key_env} is not set")
@@ -210,17 +211,20 @@ def run_iteration(
             previous_screenshot_path=previous_screenshot_path,
         )
 
-    if client is None:
-        raise RuntimeError("AI client is not configured")
-
     image_paths = _image_paths_for_request(previous_screenshot_path, screenshot_path)
-    response = client.create_chat_completion(
-        model=config.model,
-        system_prompt=config.system_prompt,
-        prompt=_prompt_with_images_context(config.prompt, state, config.history_turns, image_paths),
-        image_data_urls=[_image_data_url(path) for path in image_paths],
-        detail=config.detail,
-    )
+    prompt = _prompt_with_images_context(config.prompt, state, config.history_turns, image_paths)
+    if config.backend == "opencode":
+        response = run_opencode(config, prompt, image_paths)
+    elif client is None:
+        raise RuntimeError("AI client is not configured")
+    else:
+        response = client.create_chat_completion(
+            model=config.model,
+            system_prompt=config.system_prompt,
+            prompt=prompt,
+            image_data_urls=[_image_data_url(path) for path in image_paths],
+            detail=config.detail,
+        )
     response_id = response.get("id")
     output_text = extract_output_text(response)
 
